@@ -64,14 +64,23 @@ def pdf_mirror_url(url: str, ebook_id: int) -> str | None:
     return f"{MIRROR}/gutenberg/{digits}/{ebook_id}/{filename}"
 
 
-def parse_formats(content: bytes, ebook_id: int) -> tuple[bool, str | None]:
+def parse_record(content: bytes, ebook_id: int) -> tuple[Ebook | None, bool, str | None]:
     root = ElementTree.fromstring(content)
     record = root.find("pg:ebook", RDF)
     about = f"{{{RDF['rdf']}}}about"
     if record is None or record.get(about) != f"ebooks/{ebook_id}":
         raise ValueError("Unexpected ebook record")
+    title = record.findtext("dc:title", default="", namespaces=RDF).strip()
+    authors = record.findall("dc:creator/pg:agent/pg:name", RDF)
+    languages = record.findall("dc:language/rdf:Description/rdf:value", RDF)
+    book = Ebook(
+        id=ebook_id,
+        title=title,
+        author="; ".join(author.text.strip() for author in authors if author.text) or "Unknown",
+        language=",".join(language.text.strip() for language in languages if language.text),
+    ) if title else None
     if record.findtext("dc:rights", default="", namespaces=RDF).strip().casefold() != "public domain in the usa.":
-        return False, None
+        return book, False, None
     text_available = False
     pdf_url = None
     for file in record.findall("dc:hasFormat/pg:file", RDF):
@@ -82,7 +91,7 @@ def parse_formats(content: bytes, ebook_id: int) -> tuple[bool, str | None]:
         text_available = text_available or "text/plain" in mimes
         if pdf_url is None and "application/pdf" in mimes:
             pdf_url = pdf_mirror_url(file.get(about, ""), ebook_id)
-    return text_available, pdf_url
+    return book, text_available, pdf_url
 
 
 def search_words(text: str) -> list[str]:
@@ -162,13 +171,18 @@ class EbookReader:
         return [self.catalog[match[-1]] for match in sorted(matches)[:30]]
 
     async def get_book(self, ebook_id: int) -> Ebook:
-        await self.load_catalog()
         book = self.catalog.get(ebook_id)
-        if not book:
+        if book:
+            return book
+        book, _, _ = await self.get_record(ebook_id)
+        if book:
+            return book
+        await self.load_catalog()
+        if ebook_id not in self.catalog:
             raise HTTPException(404, "This ebook could not be found.")
-        return book
+        return self.catalog[ebook_id]
 
-    async def get_formats(self, ebook_id: int) -> tuple[bool, str | None]:
+    async def get_record(self, ebook_id: int) -> tuple[Ebook | None, bool, str | None]:
         cached = self.format_cache.get(ebook_id)
         if cached and time.monotonic() < cached[0]:
             self.format_cache.move_to_end(ebook_id)
@@ -177,20 +191,20 @@ class EbookReader:
         try:
             source = await self.http.get(url, timeout=12, follow_redirects=False)
             if source.status_code == 404:
-                return False, None
+                return None, False, None
             source.raise_for_status()
-            formats = parse_formats(source.content, ebook_id)
+            record = parse_record(source.content, ebook_id)
         except (httpx.HTTPError, ValueError, ElementTree.ParseError) as exc:
             raise HTTPException(503, "Folio could not verify the ebook's availability. Try again.") from exc
-        self.format_cache[ebook_id] = time.monotonic() + 300, formats
+        self.format_cache[ebook_id] = time.monotonic() + 300, record
         self.format_cache.move_to_end(ebook_id)
         if len(self.format_cache) > 256:
             self.format_cache.popitem(last=False)
-        return formats
+        return record
 
     async def formats(self, ebook_id: int) -> EbookFormats:
         book = await self.get_book(ebook_id)
-        text_available, pdf_url = await self.get_formats(ebook_id)
+        _, text_available, pdf_url = await self.get_record(ebook_id)
         return EbookFormats(**book.model_dump(), text_available=text_available, pdf_available=bool(pdf_url))
 
     async def fetch_file(self, url: str, mime: str, limit: int) -> bytes:
@@ -213,7 +227,7 @@ class EbookReader:
 
     async def read(self, ebook_id: int) -> ReadableEbook:
         book = await self.get_book(ebook_id)
-        text_available, _ = await self.get_formats(ebook_id)
+        _, text_available, _ = await self.get_record(ebook_id)
         if not text_available:
             raise HTTPException(404, "An eligible plain-text edition is unavailable for this book.")
         body = await self.fetch_file(f"{TEXT_MIRROR}/{ebook_id}/pg{ebook_id}.txt", "text/plain", MAX_TEXT_BYTES)
@@ -227,7 +241,7 @@ class EbookReader:
 
     async def read_pdf(self, ebook_id: int) -> bytes:
         await self.get_book(ebook_id)
-        _, url = await self.get_formats(ebook_id)
+        _, _, url = await self.get_record(ebook_id)
         if not url:
             raise HTTPException(404, "A verified free PDF is unavailable for this edition.")
         body = await self.fetch_file(url, "application/pdf", MAX_PDF_BYTES)
