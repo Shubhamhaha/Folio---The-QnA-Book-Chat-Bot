@@ -11,7 +11,8 @@ Endpoints:
 
 import logging
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Query, BackgroundTasks
+from time import perf_counter
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.models.schemas import (
@@ -22,13 +23,13 @@ from app.models.schemas import (
     QuestionRequest,
     QuestionResponse,
     RecommendationResponse,
-    SourceCitation,
 )
+from app.config import settings
+from app.routers.auth import require_hosted_write_access
 from app.utils.database import (
     get_all_books,
     get_book_by_id,
     create_book,
-    update_book,
     get_book_by_url,
     get_books_by_genre,
     get_genres,
@@ -36,16 +37,16 @@ from app.utils.database import (
 )
 from app.services.scraper import scrape_books
 from app.services.llm_service import (
-    answer_question_with_context,
     get_recommendation_reason,
     get_llm_model_name,
 )
 from app.services.rag_service import (
-    build_book_text,
-    store_book_embeddings,
-    search_similar_chunks,
+    index_book,
     find_similar_books,
 )
+from app.services.qa_service import answer_question
+from app.services.source_routing import use_wikipedia_for
+from app.utils.qa_tracing import capture_model_usage, qa_span, report_qa
 
 router = APIRouter(prefix="/api/books", tags=["Books"])
 logger = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ async def get_stats():
         "total_genres": len([g for g in genres if g]),
         "rag_chunks": rag_stats.get("total_chunks", 0),
         "llm_model": get_llm_model_name(),
+        "scrape_available": not settings.FOLIO_PRODUCTION,
     }
 
 
@@ -180,6 +182,8 @@ async def scrape_and_store(request: ScrapeRequest, background_tasks: BackgroundT
     2. Store new books in MongoDB
     3. Store embeddings in ChromaDB without waiting on an LLM call per book
     """
+    if settings.FOLIO_PRODUCTION:
+        raise HTTPException(403, "Hosted Folio imports books through Discover.")
     logger.info(f"Scrape triggered: max_pages={request.max_pages}")
 
     scraped_books = await run_in_threadpool(
@@ -211,7 +215,7 @@ async def scrape_and_store(request: ScrapeRequest, background_tasks: BackgroundT
 
         # Index without making an LLM request per book; imports should not hit
         # provider rate limits or wait on dozens of sequential generations.
-        background_tasks.add_task(_store_embeddings_task, created)
+        background_tasks.add_task(index_book, created)
 
     return ScrapeResponse(
         message=f"Scraping complete. {added} new books added.",
@@ -220,125 +224,23 @@ async def scrape_and_store(request: ScrapeRequest, background_tasks: BackgroundT
     )
 
 
-async def _store_embeddings_task(book: dict):
-    """Index a newly scraped book without blocking the scrape response."""
-    try:
-        success = await run_in_threadpool(store_book_embeddings, book)
-        if success:
-            await update_book(book["id"], {"embedding_stored": True})
-    except Exception as e:
-        logger.exception("Background processing failed for book %s: %s", book.get("id"), e)
-
-
 # ── POST /api/books/ask ───────────────────────────────────────────────────────
 
-@router.post("/ask", response_model=QuestionResponse)
-async def ask_question(request: QuestionRequest):
-    """
-    RAG Q&A endpoint.
-    1. Embed the user's question
-    2. Retrieve similar book chunks from ChromaDB
-    3. Send context + question to LLM
-    4. Return answer with source citations
-    """
-    logger.info(f"Q&A request: {request.question[:80]}")
-
-    # Answer numeric rating comparisons from catalog data, not semantic search.
-    rating_query = request.question.lower()
-    rating_terms = (
-        "rating", "rated", "positive reviews", "most positive",
-        "best-rated", "highest-rated", "highest rated",
-    )
-    if any(term in rating_query for term in rating_terms):
-        all_books = await get_all_books(page=1, page_size=1000)
-        ranked = sorted(
-            (book for book in all_books["books"] if book.get("rating") is not None),
-            key=lambda book: float(book["rating"]),
-            reverse=True,
-        )[:5]
-        if ranked:
-            answer = (
-                "The catalog stores star ratings, not written review sentiment. "
-                "By catalog rating, the highest-rated books are:\n\n"
-                + "\n".join(
-                    f"- **{book['title']}** — {book['rating']}/5"
-                    for book in ranked
-                )
-            )
-            sources = [
-                SourceCitation(
-                    book_id=book["id"],
-                    title=book["title"],
-                    author=book.get("author") or "Unknown",
-                    relevance_score=min(float(book["rating"]) / 5, 1.0),
-                    excerpt=(
-                        f"Catalog rating: {book['rating']}/5. "
-                        f"Reviews recorded: {book.get('reviews_count') or 0}."
-                    ),
-                )
-                for book in ranked
-            ]
-            return QuestionResponse(
-                question=request.question,
-                answer=answer,
-                sources=sources,
-                model_used="Catalog ratings",
-            )
-
-    # Retrieve similar chunks
-    chunks = search_similar_chunks(
-        query=request.question,
-        n_results=5,
-        book_id_filter=request.book_id,
-    )
-
-    if not chunks:
-        # No embeddings yet - try with all books as context
-        return QuestionResponse(
-            question=request.question,
-            answer=(
-                "I don't have enough indexed book data to answer that question yet. "
-                "Please scrape some books first using the /api/books/scrape endpoint, "
-                "then try again after embeddings are generated."
-            ),
-            sources=[],
-            model_used=get_llm_model_name(),
+@router.post("/ask", response_model=QuestionResponse, dependencies=[Depends(require_hosted_write_access)])
+async def ask_question(payload: QuestionRequest, request: Request):
+    started = perf_counter()
+    with qa_span("folio.qa", root=True, book_scoped=bool(payload.book_id or payload.reader_edition)) as metrics:
+        with capture_model_usage() as usage:
+            if use_wikipedia_for(payload):
+                response = await request.app.state.wikipedia_qa.answer(payload)
+            elif payload.reader_edition:
+                response = await request.app.state.reader_qa.answer(payload)
+            else:
+                response = await answer_question(payload)
+        if usage.calls:
+            response.model_usage = usage
+        metrics.update(
+            model=response.model_used, source_count=len(response.sources), outcome=response.outcome,
         )
-
-    # Rebuild retrieved context from current catalog fields. This avoids stale,
-    # previously generated summaries contaminating answers.
-    for chunk in chunks:
-        book = await get_book_by_id(chunk["book_id"])
-        if book:
-            description = str(book.get("description") or "").strip()
-            chunk["text"] = build_book_text({**book, "ai_insights": None})
-            chunk["description_available"] = len(description) >= 80
-            chunk["title"] = book.get("title") or chunk.get("title")
-            chunk["author"] = book.get("author") or chunk.get("author")
-
-    # Generate answer via LLM
-    answer = answer_question_with_context(request.question, chunks)
-
-    # Build source citations (deduplicate by book)
-    seen_books = set()
-    sources = []
-    for chunk in chunks:
-        bid = chunk["book_id"]
-        if bid not in seen_books:
-            seen_books.add(bid)
-            sources.append(
-                SourceCitation(
-                    book_id=bid,
-                    title=chunk["title"],
-                    author=chunk["author"],
-                    relevance_score=chunk["score"],
-                    excerpt=chunk["text"][:200] + "..." if len(chunk["text"]) > 200 else chunk["text"],
-                )
-            )
-
-    return QuestionResponse(
-        question=request.question,
-        answer=answer,
-        sources=sources,
-        model_used=get_llm_model_name(),
-    )
+        report_qa("direct", started, response)
+        return response

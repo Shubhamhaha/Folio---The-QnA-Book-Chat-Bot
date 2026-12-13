@@ -1,0 +1,72 @@
+[
+  {
+    "id": "heldout-two-clues",
+    "category": "grounded_detail",
+    "scope": "clock",
+    "question": "What two kinds of clues does Nila follow?",
+    "expected_books": ["clock"],
+    "answer_all": ["unfinished clocks", "coded letters"],
+    "require_quotes": true,
+    "reference": "Nila follows unfinished clocks and coded letters."
+  },
+  {
+    "id": "heldout-investigation",
+    "category": "grounded_detail",
+    "scope": "last",
+    "question": "What does Theo do to investigate the disappearance before the next stop?",
+    "expected_books": ["last"],
+    "answer_any": ["interviews", "interviewing", "questions", "questioning"],
+    "require_quotes": true,
+    "reference": "He interviews travelers and reconstructs their accounts."
+  },
+  {
+    "id": "heldout-settings-contrast",
+    "category": "comparison",
+    "question": "Compare where the central activity takes place in A Garden for Winter and The Dust Between Stars.",
+    "expected_books": ["winter", "dust"],
+    "answer_all": ["community garden", "survey ship"],
+    "require_quotes": true,
+    "reference": "One book centers on restoring a community garden. The other follows a survey ship searching beyond a dust cloud."
+  },
+  {
+    "id": "heldout-neighbors",
+    "category": "theme_retrieval",
+    "question": "Recommend a story in which neighbors reconnect by restoring a shared neighborhood space.",
+    "expected_books": ["winter"],
+    "answer_all": ["A Garden for Winter"],
+    "require_quotes": true,
+    "reference": "A Garden for Winter includes the restoration of a community garden where neighbors reconnect."
+  },
+  {
+    "id": "heldout-brother",
+    "category": "insufficient_evidence",
+    "scope": "echoes",
+    "question": "What happened to the mapmaker’s brother after he left his memory behind?",
+    "expected_outcome": "abstained",
+    "reference": "The synopsis says he left a memory. His subsequent fate is unknown."
+  },
+  {
+    "id": "heldout-planet",
+    "category": "insufficient_evidence",
+    "scope": "dust",
+    "question": "Which planet did Imani’s crew ultimately choose?",
+    "expected_outcome": "abstained",
+    "reference": "The synopsis says they search for a habitable planet. It gives no destination or ending."
+  },
+  {
+    "id": "heldout-secret",
+    "category": "insufficient_evidence",
+    "scope": "clock",
+    "question": "What exactly was the family secret that Nila uncovered?",
+    "expected_outcome": "abstained",
+    "reference": "The synopsis mentions a family secret and leaves its details unknown."
+  },
+  {
+    "id": "heldout-poem-titles",
+    "category": "insufficient_evidence",
+    "scope": "stone",
+    "question": "Give the titles of two poems collected in this volume.",
+    "expected_outcome": "abstained",
+    "reference": "The catalog has no contents or description for Stone Lanterns."
+  }
+]

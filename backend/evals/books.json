@@ -1,0 +1,62 @@
+[
+  {
+    "key": "clock",
+    "title": "The Clockmaker's Clue",
+    "author": "Mira Sen",
+    "genre": "Mystery",
+    "rating": 5,
+    "description": "A clockmaker in the coastal town of Greyhaven disappears on the night of the winter festival. Apprentice detective Nila follows a trail of unfinished clocks and coded letters to uncover a family secret.",
+    "book_url": "https://example.test/folio-phase0/clock",
+    "reviews_count": 0
+  },
+  {
+    "key": "last",
+    "title": "Last Train to Larkspur",
+    "author": "Owen Bell",
+    "genre": "Mystery",
+    "rating": 4,
+    "description": "Journalist Theo boards the last overnight train to Larkspur. When a passenger goes missing inside a locked carriage, he interviews the travelers and reconstructs their accounts before the train reaches the next station.",
+    "book_url": "https://example.test/folio-phase0/last",
+    "reviews_count": 0
+  },
+  {
+    "key": "winter",
+    "title": "A Garden for Winter",
+    "author": "Leena Das",
+    "genre": "Contemporary Fiction",
+    "rating": 4,
+    "description": "After returning to her childhood home, an architect restores a neglected community garden. The garden becomes a place for neighbors to reconnect and for her to work through grief after losing her mother.",
+    "book_url": "https://example.test/folio-phase0/winter",
+    "reviews_count": 0
+  },
+  {
+    "key": "dust",
+    "title": "The Dust Between Stars",
+    "author": "Inez Cole",
+    "genre": "Science Fiction",
+    "rating": 5,
+    "description": "Pilot Imani joins a survey ship that searches for a habitable planet beyond a dust cloud. A malfunction forces the crew to share dwindling supplies while deciding whether to continue the exploration.",
+    "book_url": "https://example.test/folio-phase0/dust",
+    "reviews_count": 0
+  },
+  {
+    "key": "echoes",
+    "title": "Atlas of Borrowed Echoes",
+    "author": "N. R. Vale",
+    "genre": "Fantasy",
+    "rating": 3,
+    "description": "In a city built around a library that lends memories, a mapmaker searches for a memory her brother left behind. The search raises questions about what the city should preserve and what people have the right to forget.",
+    "book_url": "https://example.test/folio-phase0/echoes",
+    "reviews_count": 0
+  },
+  {
+    "key": "stone",
+    "title": "Stone Lanterns",
+    "author": "Unknown",
+    "genre": "Poetry",
+    "rating": 2,
+    "description": null,
+    "book_url": "https://example.test/folio-phase0/stone",
+    "reviews_count": 0
+  }
+]

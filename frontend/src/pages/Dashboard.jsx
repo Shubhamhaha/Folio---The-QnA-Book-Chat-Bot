@@ -1,12 +1,15 @@
 import { useState, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Search, SlidersHorizontal, Download, BookOpen, RefreshCw } from 'lucide-react'
-import { fetchBooks, fetchGenres } from '../utils/api'
+import { fetchBooks, fetchGenres, fetchStats } from '../utils/api'
+import { useSearchLogging } from '../utils/account'
 import BookCard from '../components/BookCard'
 import { BookCardSkeleton } from '../components/Skeletons'
 import ScrapeModal from '../components/ScrapeModal'
 
 export default function Dashboard() {
+  const logSearch = useSearchLogging()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [genre, setGenre] = useState('')
@@ -25,12 +28,15 @@ export default function Dashboard() {
     queryKey: ['genres'],
     queryFn: fetchGenres,
   })
+  const { data: stats } = useQuery({ queryKey: ['stats'], queryFn: fetchStats })
+  const canScrape = stats?.scrape_available !== false
 
   const handleSearch = useCallback((e) => {
     e.preventDefault()
     setSearch(searchInput)
     setPage(1)
-  }, [searchInput])
+    logSearch({ q: searchInput.trim(), scope: 'library' })
+  }, [logSearch, searchInput])
 
   const handleGenre = (g) => {
     setGenre(g === genre ? '' : g)
@@ -72,10 +78,11 @@ export default function Dashboard() {
             <button onClick={() => refetch()} className="btn-secondary p-2.5" title="Refresh">
               <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
             </button>
-            <button onClick={() => setShowScrape(true)} className="btn-primary">
-              <Download size={14} />
-              Import Books
-            </button>
+            {canScrape ? (
+              <button onClick={() => setShowScrape(true)} className="btn-primary">
+                <Download size={14} /> Import Books
+              </button>
+            ) : <Link to="/discover" className="btn-primary">Discover books</Link>}
           </div>
         </div>
 
@@ -126,7 +133,7 @@ export default function Dashboard() {
 
         {/* Empty state */}
         {!isLoading && books.length === 0 && (
-          <EmptyState onImport={() => setShowScrape(true)} hasSearch={!!search || !!genre} />
+          <EmptyState onImport={canScrape ? () => setShowScrape(true) : null} hasSearch={!!search || !!genre} />
         )}
 
         {/* Grid */}
@@ -191,14 +198,14 @@ function EmptyState({ onImport, hasSearch }) {
       <p className="text-ink-500 text-sm max-w-xs">
         {hasSearch
           ? 'Try a different search term or clear your filters.'
-          : 'Import books to get started. We\'ll scrape, analyse, and index them automatically.'}
+          : 'Import a book to get started.'}
       </p>
-      {!hasSearch && (
+      {!hasSearch && (onImport ? (
         <button onClick={onImport} className="btn-primary mt-6">
           <Download size={14} />
           Import Books
         </button>
-      )}
+      ) : <Link to="/discover" className="btn-primary mt-6">Discover books</Link>)}
     </div>
   )
 }

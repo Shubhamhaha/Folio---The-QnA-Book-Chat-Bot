@@ -1,11 +1,14 @@
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
-import { BookOpen, MessageSquare, LayoutDashboard, Sparkles, Github } from 'lucide-react'
+import { BookOpen, Compass, MessageSquare, LayoutDashboard, Sparkles, Github, User } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchStats } from '../utils/api'
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Library', end: true },
+  { to: '/discover', icon: Compass, label: 'Discover' },
+  { to: '/read', icon: BookOpen, label: 'Read' },
   { to: '/ask', icon: MessageSquare, label: 'Ask AI' },
+  { to: '/account', icon: User, label: 'My Account' },
 ]
 
 export default function Layout() {

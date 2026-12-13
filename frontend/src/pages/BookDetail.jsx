@@ -5,6 +5,7 @@ import {
   BookOpen, MessageSquare, Sparkles
 } from 'lucide-react'
 import { fetchBook, fetchRecommendations } from '../utils/api'
+import ShelfControl from '../components/ShelfControl'
 import { DetailSkeleton } from '../components/Skeletons'
 
 export default function BookDetail() {
@@ -34,6 +35,7 @@ export default function BookDetail() {
   }
 
   const insights = book?.ai_insights || {}
+  const edition = book?.open_library_edition
 
   return (
     <div className="min-h-screen">
@@ -115,15 +117,15 @@ export default function BookDetail() {
                   )}
                 </div>
 
-                {book.book_url && (
+                {(edition?.source_url || book.open_library_work?.source_url || book.book_url) && (
                   <a
-                    href={book.book_url}
+                    href={edition?.source_url || book.open_library_work?.source_url || book.book_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-ink-500 hover:text-ink-800 text-xs font-mono transition-colors"
                   >
                     <ExternalLink size={11} />
-                    View on source site
+                    Check reading options at the source
                   </a>
                 )}
 
@@ -135,6 +137,13 @@ export default function BookDetail() {
                   <MessageSquare size={13} />
                   Ask AI about this book
                 </Link>
+                <Link className="btn-secondary w-fit" to={{
+                  pathname: '/read',
+                  search: new URLSearchParams({ title: book.title.slice(0, 160) }).toString(),
+                }}>
+                  <BookOpen size={14} /> Find a readable edition
+                </Link>
+                <ShelfControl bookId={id} />
               </div>
             </div>
 
@@ -142,6 +151,17 @@ export default function BookDetail() {
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-10">
               {/* Description */}
               <div className="lg:col-span-3 space-y-4">
+                {edition && (
+                  <Section title="Edition details" icon={<BookOpen size={13} />}>
+                    <dl className="space-y-1 text-sm text-ink-700">
+                      {edition.publish_date && <div><dt className="inline font-medium">Published </dt><dd className="inline">{edition.publish_date}</dd></div>}
+                      {edition.page_count && <div><dt className="inline font-medium">Pages </dt><dd className="inline">{edition.page_count}</dd></div>}
+                      {[...edition.isbn_13, ...edition.isbn_10].length > 0 && (
+                        <div><dt className="inline font-medium">ISBN </dt><dd className="inline">{[...edition.isbn_13, ...edition.isbn_10].join(', ')}</dd></div>
+                      )}
+                    </dl>
+                  </Section>
+                )}
                 {book.description && (
                   <Section title="Description" icon={<BookOpen size={13} />}>
                     <p className="text-ink-700 text-sm leading-7">{book.description}</p>

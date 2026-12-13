@@ -14,8 +14,11 @@ from typing import List, Dict, Optional, Tuple
 import chromadb
 from chromadb.config import Settings as ChromaSettings
 from sentence_transformers import SentenceTransformer
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
+from app.utils.qa_tracing import qa_span
+from app.utils.database import update_book
 
 logger = logging.getLogger(__name__)
 
@@ -176,11 +179,30 @@ def store_book_embeddings(book: Dict) -> bool:
         return False
 
 
+async def index_book(book: dict):
+    try:
+        if await run_in_threadpool(store_book_embeddings, book):
+            await update_book(book["id"], {"embedding_stored": True})
+    except Exception:
+        logger.exception("Background processing failed for book %s", book.get("id"))
+
+
 def search_similar_chunks(
     query: str,
     n_results: int = 5,
     book_id_filter: Optional[str] = None,
 ) -> List[Dict]:
+    with qa_span("folio.qa.retrieve", run_type="retriever", requested_chunks=n_results) as metrics:
+        chunks = _search_similar_chunks(query, n_results, book_id_filter, metrics)
+        metrics.update(
+            chunk_count=len(chunks),
+            book_ids=[chunk["book_id"] for chunk in chunks],
+            scores=[chunk["score"] for chunk in chunks],
+        )
+        return chunks
+
+
+def _search_similar_chunks(query, n_results, book_id_filter, metrics) -> List[Dict]:
     """
     Perform semantic similarity search.
     Returns list of {book_id, title, author, text, score} dicts.
@@ -229,6 +251,7 @@ def search_similar_chunks(
         return chunks
 
     except Exception as e:
+        metrics["error_type"] = type(e).__name__
         logger.error(f"Similarity search failed: {e}")
         return []
 

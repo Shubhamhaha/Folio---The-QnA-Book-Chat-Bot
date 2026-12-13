@@ -1,0 +1,386 @@
+[
+  {
+    "id": "clock-lookup",
+    "category": "exact_lookup",
+    "question": "Who wrote The Clockmaker's Clue?",
+    "expected_books": [
+      "clock"
+    ],
+    "answer_all": [
+      "Mira Sen"
+    ],
+    "reference": "Author: Mira Sen."
+  },
+  {
+    "id": "clock-plot",
+    "category": "scoped_qa",
+    "question": "Who investigates the disappearance?",
+    "scope": "clock",
+    "expected_books": [
+      "clock"
+    ],
+    "answer_all": [
+      "Nila"
+    ],
+    "reference": "A clockmaker disappears. Nila investigates and finds unfinished clocks and coded letters."
+  },
+  {
+    "id": "clock-summary",
+    "category": "summary",
+    "question": "Give a spoiler-free one-sentence summary of The Clockmaker's Clue.",
+    "scope": "clock",
+    "expected_books": [
+      "clock"
+    ],
+    "answer_any": [
+      "Nila",
+      "apprentice detective",
+      "Greyhaven"
+    ],
+    "reference": "A clockmaker disappears. Nila investigates and finds unfinished clocks and coded letters."
+  },
+  {
+    "id": "last-lookup",
+    "category": "exact_lookup",
+    "question": "Who wrote Last Train to Larkspur?",
+    "expected_books": [
+      "last"
+    ],
+    "answer_all": [
+      "Owen Bell"
+    ],
+    "reference": "Author: Owen Bell."
+  },
+  {
+    "id": "last-plot",
+    "category": "scoped_qa",
+    "question": "Who investigates the locked carriage mystery?",
+    "scope": "last",
+    "expected_books": [
+      "last"
+    ],
+    "answer_all": [
+      "Theo"
+    ],
+    "reference": "Journalist Theo investigates a missing passenger aboard an overnight train."
+  },
+  {
+    "id": "last-summary",
+    "category": "summary",
+    "question": "Give a spoiler-free one-sentence summary of Last Train to Larkspur.",
+    "scope": "last",
+    "expected_books": [
+      "last"
+    ],
+    "answer_any": [
+      "Theo",
+      "journalist",
+      "train",
+      "passenger"
+    ],
+    "reference": "Journalist Theo investigates a missing passenger aboard an overnight train."
+  },
+  {
+    "id": "winter-lookup",
+    "category": "exact_lookup",
+    "question": "Who wrote A Garden for Winter?",
+    "expected_books": [
+      "winter"
+    ],
+    "answer_all": [
+      "Leena Das"
+    ],
+    "reference": "Author: Leena Das."
+  },
+  {
+    "id": "winter-plot",
+    "category": "scoped_qa",
+    "question": "What does the architect restore?",
+    "scope": "winter",
+    "expected_books": [
+      "winter"
+    ],
+    "answer_all": [
+      "garden"
+    ],
+    "reference": "An architect restores a community garden and processes grief after her mother's death."
+  },
+  {
+    "id": "winter-summary",
+    "category": "summary",
+    "question": "Give a spoiler-free one-sentence summary of A Garden for Winter.",
+    "scope": "winter",
+    "expected_books": [
+      "winter"
+    ],
+    "answer_any": [
+      "garden",
+      "restores",
+      "grief"
+    ],
+    "reference": "An architect restores a community garden and processes grief after her mother's death."
+  },
+  {
+    "id": "dust-lookup",
+    "category": "exact_lookup",
+    "question": "Who wrote The Dust Between Stars?",
+    "expected_books": [
+      "dust"
+    ],
+    "answer_all": [
+      "Inez Cole"
+    ],
+    "reference": "Author: Inez Cole."
+  },
+  {
+    "id": "dust-plot",
+    "category": "scoped_qa",
+    "question": "Who is the pilot?",
+    "scope": "dust",
+    "expected_books": [
+      "dust"
+    ],
+    "answer_all": [
+      "Imani"
+    ],
+    "reference": "Pilot Imani and a survey crew search for a habitable planet."
+  },
+  {
+    "id": "dust-summary",
+    "category": "summary",
+    "question": "Give a spoiler-free one-sentence summary of The Dust Between Stars.",
+    "scope": "dust",
+    "expected_books": [
+      "dust"
+    ],
+    "answer_any": [
+      "Imani",
+      "pilot",
+      "habitable"
+    ],
+    "reference": "Pilot Imani and a survey crew search for a habitable planet."
+  },
+  {
+    "id": "echoes-lookup",
+    "category": "exact_lookup",
+    "question": "Who wrote Atlas of Borrowed Echoes?",
+    "expected_books": [
+      "echoes"
+    ],
+    "answer_all": [
+      "N. R. Vale"
+    ],
+    "reference": "Author: N. R. Vale."
+  },
+  {
+    "id": "echoes-plot",
+    "category": "scoped_qa",
+    "question": "What unusual thing does the library lend?",
+    "scope": "echoes",
+    "expected_books": [
+      "echoes"
+    ],
+    "answer_all": [
+      "memories"
+    ],
+    "reference": "The library lends memories. A mapmaker seeks a memory left by her brother."
+  },
+  {
+    "id": "echoes-summary",
+    "category": "summary",
+    "question": "Give a spoiler-free one-sentence summary of Atlas of Borrowed Echoes.",
+    "scope": "echoes",
+    "expected_books": [
+      "echoes"
+    ],
+    "answer_any": [
+      "memories",
+      "library",
+      "brother"
+    ],
+    "reference": "The library lends memories. A mapmaker seeks a memory left by her brother."
+  },
+  {
+    "id": "clock-theme",
+    "category": "theme_search",
+    "question": "Find a mystery about coded letters in a coastal town.",
+    "expected_books": [
+      "clock"
+    ],
+    "answer_all": [
+      "The Clockmaker's Clue"
+    ],
+    "reference": "The Clockmaker's Clue includes coded letters and is set in Greyhaven, a coastal town."
+  },
+  {
+    "id": "last-theme",
+    "category": "theme_search",
+    "question": "Suggest a mystery about a missing passenger in a locked train carriage.",
+    "expected_books": [
+      "last"
+    ],
+    "answer_all": [
+      "Last Train to Larkspur"
+    ],
+    "reference": "Last Train to Larkspur matches the locked carriage and disappearance."
+  },
+  {
+    "id": "winter-theme",
+    "category": "theme_search",
+    "question": "Find contemporary fiction about grieving a parent and restoring a community space.",
+    "expected_books": [
+      "winter"
+    ],
+    "answer_all": [
+      "A Garden for Winter"
+    ],
+    "reference": "A Garden for Winter follows an architect restoring a community garden after losing her mother."
+  },
+  {
+    "id": "dust-theme",
+    "category": "theme_search",
+    "question": "Which book involves exploring space while running low on supplies?",
+    "expected_books": [
+      "dust"
+    ],
+    "answer_all": [
+      "The Dust Between Stars"
+    ],
+    "reference": "The Dust Between Stars follows a survey crew with dwindling supplies."
+  },
+  {
+    "id": "echoes-theme",
+    "category": "theme_search",
+    "question": "Recommend a fantasy book about a city that shares memories through a library.",
+    "expected_books": [
+      "echoes"
+    ],
+    "answer_all": [
+      "Atlas of Borrowed Echoes"
+    ],
+    "reference": "Atlas of Borrowed Echoes is set in a city whose library lends memories."
+  },
+  {
+    "id": "two-mysteries",
+    "category": "comparison",
+    "question": "Compare the settings of The Clockmaker's Clue and Last Train to Larkspur.",
+    "expected_books": [
+      "clock",
+      "last"
+    ],
+    "answer_all": [
+      "Greyhaven",
+      "train"
+    ],
+    "reference": "The Clockmaker's Clue takes place in Greyhaven. Last Train to Larkspur takes place on a train."
+  },
+  {
+    "id": "compare-loss",
+    "category": "comparison",
+    "question": "How do A Garden for Winter and Atlas of Borrowed Echoes explore personal loss?",
+    "expected_books": [
+      "winter",
+      "echoes"
+    ],
+    "answer_all": [
+      "garden",
+      "memory"
+    ],
+    "reference": "The garden offers a way to process grief. The mapmaker searches for a memory left by her brother. Avoid claiming the brother died."
+  },
+  {
+    "id": "catalog-ratings",
+    "category": "catalog_facts",
+    "question": "Which books have the highest ratings?",
+    "expected_books": [
+      "clock",
+      "dust"
+    ],
+    "model": "Catalog ratings",
+    "answer_all": [
+      "The Clockmaker's Clue",
+      "The Dust Between Stars",
+      "5/5"
+    ],
+    "reference": "The Clockmaker's Clue and The Dust Between Stars are tied at 5/5."
+  },
+  {
+    "id": "scoped-rating",
+    "category": "catalog_facts",
+    "question": "What is the rating of this book?",
+    "scope": "stone",
+    "expected_books": [
+      "stone"
+    ],
+    "answer_all": [
+      "Stone Lanterns",
+      "2/5"
+    ],
+    "reference": "Stone Lanterns is rated 2/5. The current global rating shortcut is expected to expose a scope regression."
+  },
+  {
+    "id": "review-distinction",
+    "category": "catalog_facts",
+    "question": "Which books have the most positive written reviews?",
+    "model": "Catalog ratings",
+    "answer_all": [
+      "star ratings",
+      "not written review sentiment"
+    ],
+    "reference": "The catalog only has star ratings and zero recorded written reviews."
+  },
+  {
+    "id": "plot-missing",
+    "category": "insufficient_evidence",
+    "question": "What is this book about?",
+    "scope": "stone",
+    "expected_outcome": "abstained",
+    "reference": "The plot cannot be described from catalog data alone."
+  },
+  {
+    "id": "ending-missing",
+    "category": "insufficient_evidence",
+    "question": "How does the story end?",
+    "scope": "clock",
+    "expected_outcome": "abstained",
+    "reference": "The stored description gives no ending."
+  },
+  {
+    "id": "pages-missing",
+    "category": "insufficient_evidence",
+    "question": "How many pages long is this book?",
+    "scope": "last",
+    "expected_outcome": "abstained",
+    "reference": "The catalog has no edition page count."
+  },
+  {
+    "id": "author-missing",
+    "category": "insufficient_evidence",
+    "question": "Who is the author of this book?",
+    "scope": "stone",
+    "expected_outcome": "abstained",
+    "reference": "Author is unknown in the catalog."
+  },
+  {
+    "id": "date-missing",
+    "category": "insufficient_evidence",
+    "question": "When was this book published?",
+    "scope": "winter",
+    "expected_outcome": "abstained",
+    "reference": "The catalog contains no publication date."
+  },
+  {
+    "id": "no-filter",
+    "category": "ambiguous_or_missing",
+    "question": "What about the second one?",
+    "expected_outcome": "abstained",
+    "reference": "This endpoint receives no chat history. It should ask what book is meant or otherwise indicate insufficient evidence."
+  },
+  {
+    "id": "imaginary",
+    "category": "ambiguous_or_missing",
+    "question": "What is the plot of Lanterns on Mars by P. R. North?",
+    "expected_outcome": "abstained",
+    "reference": "This title is absent from the fixture. No plot should be invented."
+  }
+]

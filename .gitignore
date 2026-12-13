@@ -34,3 +34,7 @@ frontend/dist/
 .DS_Store
 *.swp
 *.log
+
+# Local Q&A baseline artifacts
+eval-reports/
+chroma_phase0_eval/
