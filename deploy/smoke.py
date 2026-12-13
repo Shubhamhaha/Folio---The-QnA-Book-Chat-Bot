@@ -16,7 +16,9 @@ def check(base):
         if "text/html" not in headers.get("Content-Type", "") or b'<div id="root"' not in html:
             raise RuntimeError(f"{path} did not return the Folio frontend")
     ready, _ = get("/api/health/ready")
-    if json.loads(ready) != {"status": "ready", "mongodb": "ok", "chromadb": "ok"}:
+    health = json.loads(ready)
+    retrieval = health.get("atlas_vector_search", health.get("chromadb"))
+    if (health.get("status"), health.get("mongodb"), retrieval) != ("ready", "ok", "ok"):
         raise RuntimeError("Folio is not ready")
     get("/api/health/live")
     get("/api/books/?page=1&page_size=1")

@@ -41,7 +41,8 @@ class Settings(BaseSettings):
     RENDER_EXTERNAL_URL: str = ""
     RENDER_GIT_COMMIT: str = ""
 
-    # ChromaDB
+    FOLIO_RETRIEVAL: Literal["chroma", "atlas"] = "chroma"
+    FOLIO_EMBEDDING_DIR: Path = Path("/app/embedding")
     CHROMA_DB_PATH: str = "./chroma_db"
 
     # CORS

@@ -1,4 +1,4 @@
-"""Load the baseline corpus into explicitly isolated MongoDB and Chroma stores."""
+"""Load the baseline corpus into an explicitly isolated MongoDB database."""
 
 import asyncio
 from datetime import datetime, timezone
@@ -10,8 +10,10 @@ from evals.baseline import load_suite
 async def seed():
     from app.config import settings
 
-    if settings.DATABASE_NAME != "folio_phase0_eval" or Path(settings.CHROMA_DB_PATH).name != "chroma_phase0_eval":
-        raise SystemExit("Set DATABASE_NAME=folio_phase0_eval and CHROMA_DB_PATH=./chroma_phase0_eval.")
+    if settings.FOLIO_PRODUCTION or settings.DATABASE_NAME != "folio_phase0_eval":
+        raise SystemExit("Use an isolated evaluation service with DATABASE_NAME=folio_phase0_eval.")
+    if settings.FOLIO_RETRIEVAL == "chroma" and Path(settings.CHROMA_DB_PATH).name != "chroma_phase0_eval":
+        raise SystemExit("Set CHROMA_DB_PATH=./chroma_phase0_eval for Chroma evaluations.")
 
     from app.services.rag_service import store_book_embeddings
     from app.utils.database import connect_db, disconnect_db, get_db

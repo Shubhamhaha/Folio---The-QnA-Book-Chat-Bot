@@ -83,7 +83,7 @@ async def get_stats():
     from app.services.rag_service import get_collection_stats
     total = await get_book_count()
     genres = await get_genres()
-    rag_stats = get_collection_stats()
+    rag_stats = await run_in_threadpool(get_collection_stats)
     return {
         "total_books": total,
         "total_genres": len([g for g in genres if g]),
@@ -125,7 +125,7 @@ async def get_recommendations(book_id: str, limit: int = Query(default=5, ge=1, 
         all_books_data = await get_all_books(page=1, page_size=200)
         all_ids = [b["id"] for b in all_books_data["books"] if b["id"] != book_id]
 
-        similar = find_similar_books(book_id, all_ids, n=limit)
+        similar = await run_in_threadpool(find_similar_books, book_id, all_ids, limit)
 
         for sim_id, score in similar:
             sim_book = await get_book_by_id(sim_id)
@@ -145,7 +145,7 @@ async def get_recommendations(book_id: str, limit: int = Query(default=5, ge=1, 
                 )
             )
     except Exception as e:
-        logger.warning(f"Vector rec failed, falling back to genre: {e}")
+        logger.warning("Vector recommendations unavailable (%s), falling back to genre", type(e).__name__)
 
     # Fill remaining with genre-based if needed
     if len(recommendations) < limit and book.get("genre"):

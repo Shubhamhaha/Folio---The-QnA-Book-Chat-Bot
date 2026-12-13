@@ -44,6 +44,10 @@ async def connect_db():
     await db.shelf_items.create_index([("user_id", 1), ("updated_at", -1)])
     await db.recommendation_feedback.create_index([("user_id", 1), ("updated_at", -1)])
     await db.chat_threads.create_index([("user_id", 1), ("updated_at", -1)])
+    if settings.FOLIO_RETRIEVAL == "atlas":
+        from app.services.atlas_rag import ensure_index
+
+        await ensure_index(db)
     logger.info("Connected to MongoDB: %s", settings.DATABASE_NAME)
 
 

@@ -136,15 +136,16 @@ async def dependency_health():
         except Exception:
             return "unavailable"
 
-    async def chroma():
+    async def retrieval():
         try:
             stats = await asyncio.wait_for(run_in_threadpool(get_collection_stats), timeout=2)
             return "ok" if stats.get("status") == "ok" else "unavailable"
         except Exception:
             return "unavailable"
 
-    mongo_status, chroma_status = await asyncio.gather(mongodb(), chroma())
-    return {"mongodb": mongo_status, "chromadb": chroma_status}
+    mongo_status, retrieval_status = await asyncio.gather(mongodb(), retrieval())
+    dependency = "atlas_vector_search" if settings.FOLIO_RETRIEVAL == "atlas" else "chromadb"
+    return {"mongodb": mongo_status, dependency: retrieval_status}
 
 
 @app.get("/api/health/ready", tags=["Health"])

@@ -1,24 +1,22 @@
 """
-RAG (Retrieval-Augmented Generation) service.
-Handles:
-  - Text chunking with overlapping windows
-  - Embedding generation via SentenceTransformers
-  - ChromaDB vector store operations
-  - Similarity search for question answering
+RAG (Retrieval-Augmented Generation) service for Chroma and Atlas.
 """
+
+from __future__ import annotations
 
 import logging
 import re
-from typing import List, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, List, Dict, Optional, Tuple
 
-import chromadb
-from chromadb.config import Settings as ChromaSettings
-from sentence_transformers import SentenceTransformer
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.utils.qa_tracing import qa_span
 from app.utils.database import update_book
+
+if TYPE_CHECKING:
+    import chromadb
+    from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +34,8 @@ def _get_embedding_model() -> SentenceTransformer:
     """Lazy-load the sentence transformer model."""
     global _embedding_model
     if _embedding_model is None:
+        from sentence_transformers import SentenceTransformer
+
         logger.info("Loading SentenceTransformer model (all-MiniLM-L6-v2)...")
         _embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
         logger.info("✅ Embedding model loaded.")
@@ -47,6 +47,9 @@ def _get_chroma_collection() -> chromadb.Collection:
     global _chroma_client, _collection
 
     if _collection is None:
+        import chromadb
+        from chromadb.config import Settings as ChromaSettings
+
         _chroma_client = chromadb.PersistentClient(
             path=settings.CHROMA_DB_PATH,
             settings=ChromaSettings(anonymized_telemetry=False),
@@ -120,13 +123,10 @@ def build_book_text(book: Dict) -> str:
 
 def store_book_embeddings(book: Dict) -> bool:
     """
-    Chunk a book's text and store embeddings in ChromaDB.
+    Chunk a book's text and store embeddings in the configured index.
     Returns True on success.
     """
     try:
-        collection = _get_chroma_collection()
-        model = _get_embedding_model()
-
         book_id = book.get("id") or str(book.get("_id", ""))
         full_text = build_book_text(book)
 
@@ -137,6 +137,15 @@ def store_book_embeddings(book: Dict) -> bool:
         chunks = chunk_text(full_text)
         if not chunks:
             return False
+
+        if settings.FOLIO_RETRIEVAL == "atlas":
+            from app.services.atlas_rag import store
+
+            store(book, chunks)
+            return True
+
+        collection = _get_chroma_collection()
+        model = _get_embedding_model()
 
         # Delete existing chunks for this book (re-indexing)
         try:
@@ -175,7 +184,7 @@ def store_book_embeddings(book: Dict) -> bool:
         return True
 
     except Exception as e:
-        logger.error(f"Failed to store embeddings for book {book.get('id')}: {e}")
+        logger.error("Failed to store embeddings for book %s (%s)", book.get("id"), type(e).__name__)
         return False
 
 
@@ -192,7 +201,8 @@ def search_similar_chunks(
     n_results: int = 5,
     book_id_filter: Optional[str] = None,
 ) -> List[Dict]:
-    with qa_span("folio.qa.retrieve", run_type="retriever", requested_chunks=n_results) as metrics:
+    with qa_span("folio.qa.retrieve", run_type="retriever", requested_chunks=n_results,
+                 backend=settings.FOLIO_RETRIEVAL) as metrics:
         chunks = _search_similar_chunks(query, n_results, book_id_filter, metrics)
         metrics.update(
             chunk_count=len(chunks),
@@ -213,6 +223,11 @@ def _search_similar_chunks(query, n_results, book_id_filter, metrics) -> List[Di
         book_id_filter: If set, restrict search to a single book.
     """
     try:
+        if settings.FOLIO_RETRIEVAL == "atlas":
+            from app.services.atlas_rag import search
+
+            return search(query, n_results, book_id_filter)
+
         collection = _get_chroma_collection()
         model = _get_embedding_model()
 
@@ -252,7 +267,7 @@ def _search_similar_chunks(query, n_results, book_id_filter, metrics) -> List[Di
 
     except Exception as e:
         metrics["error_type"] = type(e).__name__
-        logger.error(f"Similarity search failed: {e}")
+        logger.error("Similarity search failed (%s)", type(e).__name__)
         return []
 
 
@@ -266,7 +281,7 @@ def get_book_embedding(book_id: str) -> Optional[List[float]]:
             where={"book_id": book_id},
             include=["embeddings"],
         )
-        if results["embeddings"]:
+        if results["embeddings"] is not None and len(results["embeddings"]):
             import numpy as np
             avg = np.mean(results["embeddings"], axis=0).tolist()
             return avg
@@ -280,7 +295,14 @@ def find_similar_books(book_id: str, all_book_ids: List[str], n: int = 5) -> Lis
     Find the most similar books to a given book using average embeddings.
     Returns list of (book_id, similarity_score) tuples.
     """
-    source_emb = get_book_embedding(book_id)
+    if settings.FOLIO_RETRIEVAL == "atlas":
+        from app.services.atlas_rag import book_embeddings
+
+        atlas_embeddings = book_embeddings([book_id, *all_book_ids])
+        load_embedding = atlas_embeddings.get
+    else:
+        load_embedding = get_book_embedding
+    source_emb = load_embedding(book_id)
     if not source_emb:
         return []
 
@@ -292,7 +314,7 @@ def find_similar_books(book_id: str, all_book_ids: List[str], n: int = 5) -> Lis
     for bid in all_book_ids:
         if bid == book_id:
             continue
-        emb = get_book_embedding(bid)
+        emb = load_embedding(bid)
         if not emb:
             continue
         target_vec = np.array(emb)
@@ -308,9 +330,14 @@ def find_similar_books(book_id: str, all_book_ids: List[str], n: int = 5) -> Lis
 
 
 def get_collection_stats() -> Dict:
-    """Return stats about the ChromaDB collection."""
+    """Return stats about the configured search index."""
     try:
+        if settings.FOLIO_RETRIEVAL == "atlas":
+            from app.services.atlas_rag import stats
+
+            return stats()
+
         collection = _get_chroma_collection()
         return {"total_chunks": collection.count(), "status": "ok"}
     except Exception as e:
-        return {"total_chunks": 0, "status": str(e)}
+        return {"total_chunks": 0, "status": type(e).__name__}

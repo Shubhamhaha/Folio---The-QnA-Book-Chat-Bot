@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request
 
+from app.config import settings
 from app.models.schemas import (
     BookResponse,
     DiscoveryField,
@@ -48,6 +49,6 @@ async def details(
 async def import_edition(payload: DiscoveryImport, request: Request, background_tasks: BackgroundTasks):
     record = await request.app.state.open_library.import_record(payload.work_id, payload.edition_id)
     book, created = await import_open_library_edition(record)
-    if created:
+    if created or (settings.FOLIO_RETRIEVAL == "atlas" and not book.get("embedding_stored")):
         background_tasks.add_task(index_book, book)
     return book
