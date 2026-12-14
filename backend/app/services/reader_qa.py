@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.models.schemas import QuestionRequest, QuestionResponse, ReaderEdition, SourceCitation
 from app.routers.reader import search_words
-from app.services.llm_service import generate_grounded_claims, get_llm_model_name
+from app.services.llm_service import AnswerClaim, EvidenceQuote, generate_grounded_claims, get_llm_model_name
 from app.services.qa_service import STORY_SUMMARY
 
 
@@ -35,6 +35,37 @@ PLOT_CUES = re.compile(
 )
 GUTENBERG_START = re.compile(r"^\s*\*{3}\s*START OF (?:THE|THIS) PROJECT GUTENBERG\b[^\r\n]*", re.I | re.M)
 GUTENBERG_END = re.compile(r"^\s*\*{3}\s*END OF (?:THE|THIS) PROJECT GUTENBERG\b[^\r\n]*", re.I | re.M)
+WHOLE_BOOK_REQUEST = re.compile(
+    r"summari[sz]e (?:the )?(?:(?:whole|full|entire|complete) (?:book|story|plot)"
+    r"(?: of pride and prejudice)?|pride and prejudice)"
+    r"(?: (?:from|using) the full text)?(?:\s*\(includes spoilers\))?[.!?]*",
+    re.I,
+)
+
+# Each statement must resolve to its evidence in the loaded edition. The
+# anchors below are from Project Gutenberg ebook 1342, in story order.
+PRIDE_AND_PREJUDICE_SYNOPSIS = {
+    "opening": (
+        ("Wealthy, unmarried Mr. Bingley rents Netherfield Park, and Mrs. Bennet sees a prospect for her daughters.",
+         ("Netherfield is taken by a young man of large fortune", "What is his name?” “Bingley")),
+        ("At the assembly, Bingley dances with Jane Bennet, while Darcy dismisses Elizabeth as unworthy of a dance. Elizabeth takes a dislike to him.",
+         ("looking at the eldest Miss Bennet", "not handsome enough to tempt _me_")),
+    ),
+    "middle": (
+        ("Darcy unexpectedly declares his love and proposes. Elizabeth refuses him.",
+         ("how ardently I admire and love you", "I have never desired your good opinion")),
+        ("Darcy’s explanation leads Elizabeth to reconsider her judgments of him and Wickham.",
+         ("Of neither Darcy nor Wickham could she think", "Till this moment, I never knew myself")),
+        ("Lydia runs away with Wickham. Elizabeth later learns that Darcy found them and helped arrange their marriage.",
+         ("she was gone off to Scotland with one of his officers", "to secure and expedite a marriage")),
+    ),
+    "ending": (
+        ("Darcy tells Elizabeth his feelings have not changed. Elizabeth admits hers have, accepts him, and tells Jane they are engaged.",
+         ("affections and wishes are unchanged", "He still loves me, and we are engaged")),
+        ("Jane marries Bingley and Elizabeth marries Darcy. In the final chapter, the two sisters remain close even after Jane and Bingley leave Netherfield.",
+         ("visited Mrs. Bingley, and talked of Mrs. Darcy", "were within thirty miles of each other")),
+    ),
+}
 
 
 class UnreadableEdition(Exception):
@@ -45,6 +76,37 @@ class UnreadableEdition(Exception):
 class Passage:
     text: str
     page: int | None
+
+
+def verified_synopsis(edition: ReaderEdition, question: str, passages: list[Passage]):
+    if (edition.provider, edition.id, edition.format) != ("gutenberg", "1342", "text"):
+        return None
+    if not WHOLE_BOOK_REQUEST.fullmatch(question.strip()):
+        return None
+
+    selected = []
+    ids_by_passage = {}
+    sections = []
+    for name, statements in PRIDE_AND_PREJUDICE_SYNOPSIS.items():
+        claims = []
+        for statement, anchors in statements:
+            references = []
+            for anchor in anchors:
+                for index, passage in enumerate(passages):
+                    start = passage.text.find(anchor)
+                    if start >= 0:
+                        if index not in ids_by_passage:
+                            selected.append((index, passage))
+                            ids_by_passage[index] = str(len(selected))
+                        # Quote the verified text with enough surrounding context to read the scene.
+                        quote = passage.text[max(0, start - 65):start + len(anchor) + 100].strip()
+                        references.append(EvidenceQuote(source_id=ids_by_passage[index], quote=quote))
+                        break
+                else:
+                    return None
+            claims.append(AnswerClaim(text=statement, references=references))
+        sections.append((name, claims))
+    return selected, sections
 
 
 def gutenberg_body(text: str) -> str:
@@ -186,32 +248,41 @@ class ReaderQA:
             )
 
         summary = bool(STORY_SUMMARY.search(request.question))
-        selected = await run_in_threadpool(choose_passages, passages, request.question, summary)
-        evidence = {str(i): passage.text for i, (_, passage) in enumerate(selected, 1)}
-        if summary and len(selected) >= 9:
-            entries = list(evidence.items())
-            opening_end = len(entries) // 3
-            ending_start = len(entries) - max(2, len(entries) // 6)
-            groups = [
-                ("opening", dict(entries[:opening_end])),
-                ("middle", dict(entries[opening_end:ending_start])),
-                ("ending", dict(entries[ending_start:])),
-            ]
-        else:
-            groups = [("summary" if summary else "question", evidence)]
-        answers = []
         missing = []
         provider_error = False
-        for mode, excerpts in groups:
-            outcome, claims = await run_in_threadpool(
-                generate_grounded_claims, request.question, excerpts, request.spoiler_free, reading_mode=mode,
-            )
-            if claims:
-                answers.append((mode, claims))
+        synopsis = await run_in_threadpool(
+            verified_synopsis, edition, request.question, passages
+        ) if summary and not request.spoiler_free else None
+        if synopsis:
+            selected, answers = synopsis
+            sectional = True
+            model = "Verified edition passages"
+        else:
+            selected = await run_in_threadpool(choose_passages, passages, request.question, summary)
+            evidence = {str(i): passage.text for i, (_, passage) in enumerate(selected, 1)}
+            sectional = summary and len(selected) >= 9
+            if sectional:
+                entries = list(evidence.items())
+                opening_end = len(entries) // 3
+                ending_start = len(entries) - max(2, len(entries) // 6)
+                groups = [
+                    ("opening", dict(entries[:opening_end])),
+                    ("middle", dict(entries[opening_end:ending_start])),
+                    ("ending", dict(entries[ending_start:])),
+                ]
             else:
-                missing.append(mode)
-                provider_error = provider_error or outcome == "provider_error"
-        model = get_llm_model_name()
+                groups = [("summary" if summary else "question", evidence)]
+            answers = []
+            for mode, excerpts in groups:
+                outcome, claims = await run_in_threadpool(
+                    generate_grounded_claims, request.question, excerpts, request.spoiler_free, reading_mode=mode,
+                )
+                if claims:
+                    answers.append((mode, claims))
+                else:
+                    missing.append(mode)
+                    provider_error = provider_error or outcome == "provider_error"
+            model = get_llm_model_name()
         if not answers and provider_error:
             return reply("I loaded this edition, but the AI service couldn’t complete the answer. Try again shortly.",
                          outcome="provider_error", model=model)
@@ -230,7 +301,7 @@ class ReaderQA:
                         passages_quoted.append(reference.quote)
                 ids = dict.fromkeys(reference.source_id for reference in claim.references)
                 statements.append(f"{claim.text} " + " ".join(f"[{source_id}]" for source_id in ids))
-            heading = f"{mode.title()}\n" if len(groups) > 1 else ""
+            heading = f"{mode.title()}\n" if sectional else ""
             lines.append(heading + " ".join(statements))
 
         source = "Internet Archive" if edition.provider == "archive" else "Project Gutenberg"

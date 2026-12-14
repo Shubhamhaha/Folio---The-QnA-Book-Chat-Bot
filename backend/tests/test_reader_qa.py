@@ -8,7 +8,16 @@ from app.models.schemas import QuestionRequest, ReaderEdition
 from app.routers.reader import ReadableEbook
 from app.services.llm_service import AnswerClaim, EvidenceQuote
 from app.services.qa_service import _reply
-from app.services.reader_qa import ReaderQA, UnreadableEdition, choose_passages, gutenberg_body, make_passages, pdf_pages
+from app.services.reader_qa import (
+    PRIDE_AND_PREJUDICE_SYNOPSIS,
+    ReaderQA,
+    UnreadableEdition,
+    choose_passages,
+    gutenberg_body,
+    make_passages,
+    pdf_pages,
+    verified_synopsis,
+)
 
 
 class ReaderQATests(unittest.IsolatedAsyncioTestCase):
@@ -36,6 +45,37 @@ class ReaderQATests(unittest.IsolatedAsyncioTestCase):
     def test_catalog_summary_has_clear_evidence_limit(self):
         answer = _reply(QuestionRequest(question="Summarize the whole story"), "A brief overview.")
         self.assertIn("only have catalog information", answer.evidence_note)
+
+    async def test_whole_book_synopsis_attaches_citations_to_each_section(self):
+        edition = ReaderEdition(provider="gutenberg", id="1342", format="text")
+        text = " ".join(
+            anchor + "." for part in PRIDE_AND_PREJUDICE_SYNOPSIS.values()
+            for _, anchors in part for anchor in anchors
+        )
+        gutenberg = AsyncMock()
+        gutenberg.read.return_value = ReadableEbook(
+            id=1342, title="Pride and Prejudice", author="Jane Austen", language="en", text=text,
+        )
+        with patch("app.services.reader_qa.generate_grounded_claims") as fallback:
+            result = await ReaderQA(gutenberg, None).answer(QuestionRequest(
+                question="Summarize the whole book (includes spoilers)", reader_edition=edition,
+                include_spoilers=True,
+            ))
+        fallback.assert_not_called()
+        self.assertEqual(result.outcome, "answered")
+        self.assertEqual([part.splitlines()[0] for part in result.answer.split("\n\n")],
+                         ["Opening", "Middle", "Ending"])
+        for source in result.sources:
+            self.assertEqual(source.reader_path, "/read/1342?format=text")
+            self.assertTrue(all(quote in source.excerpt for quote in source.quotes))
+
+    def test_verified_synopsis_requires_matching_edition_and_source_text(self):
+        question = "Summarize the whole story of Pride and Prejudice"
+        edition = ReaderEdition(provider="gutenberg", id="1342", format="text")
+        text = make_passages([(None, "Netherfield is taken by a young man of large fortune.")])
+        self.assertIsNone(verified_synopsis(edition, question, text))
+        self.assertIsNone(verified_synopsis(edition.model_copy(update={"id": "105"}), question, text))
+        self.assertIsNone(verified_synopsis(edition, "Summarize only the opening", text))
 
     async def test_answer_uses_selected_text_and_has_a_reader_citation(self):
         edition = ReaderEdition(provider="gutenberg", id="1342", format="text")
