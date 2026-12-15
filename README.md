@@ -24,13 +24,19 @@ The live demo runs on Render Free and may take a moment to wake after inactivity
 For background questions, try “What was literary Romanticism?” in **Auto** mode. For a story question, start from its reader page so Folio knows which edition to use. Scanned PDFs require a usable text layer for text-based Q&A.
 
 <details>
-<summary>Screenshots of the earlier interface</summary>
+<summary>Screenshots from the live app</summary>
 
-![Library dashboard](assets/dashboard.png)
+**Library**
 
-![Book details](assets/details.png)
+![Folio's live library with its title and author search and book cards](assets/dashboard.jpg)
 
-![Ask AI](assets/qna.png)
+**Book details**
+
+![Pride and Prejudice edition details with links to Ask AI and readable editions](assets/details.jpg)
+
+**Ask AI** (contains spoilers for *Pride and Prejudice*)
+
+![Folio's whole-book summary with opening, middle, ending, and 14 source citations](assets/qna.jpg)
 
 </details>
 
