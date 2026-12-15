@@ -4,7 +4,7 @@ Use the **Free** Docker Web Service with the existing free Atlas cluster. Folio 
 
 ## Configure the web service
 
-1. In Render, select **New → Web Service → Public Git Repository**. Select the Folio repository, the `deploy/folio-render-free` branch, Docker, and `Dockerfile.free` as the Dockerfile path. Keep the root directory at the repository root. Choose Singapore if available and verify that instance type is **Free ($0/month)**. Disable automatic deploys. Set the health check to `/api/health/ready`.
+1. In Render, select **New → Web Service → Public Git Repository**. Select the Folio repository, the `main` branch, Docker, and `Dockerfile.free` as the Dockerfile path. Keep the root directory at the repository root. Choose Singapore if available and verify that instance type is **Free ($0/month)**. Disable automatic deploys. Set the health check to `/api/health/ready`.
 2. Set the variables below in the Render dashboard. Use the SRV connection string for `folio_app` from Atlas. Set the database to `folio_prod` and enter credentials as Render secrets.
 
    | Variable | Value |
